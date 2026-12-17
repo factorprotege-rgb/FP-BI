@@ -5,15 +5,20 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FACTOR PROTEGE - Matriz de Riesgo</title>
+    <meta name="description" content="Herramienta técnica de evaluación de riesgos de seguridad privada conforme al DS 209 y Ley 21.659." />
+    <meta property="og:title" content="FACTOR PROTEGE" />
+    <meta property="og:description" content="Herramienta técnica de evaluación de riesgos de seguridad privada conforme al DS 209 y Ley 21.659." />
+    
     <!-- Script de limpieza inicial radical -->
     <script>
       document.documentElement.classList.remove('dark');
       localStorage.setItem('darkMode', 'false');
     </script>
-    <!-- Google Fonts: Inter -->
+    
+    <!-- Google Fonts: Host Grotesk & Instrument Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:ital,wght@0,300..800;1,300..800&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -22,44 +27,65 @@
         theme: {
           extend: {
             fontFamily: {
-              sans: ['Inter', 'sans-serif'],
-              mono: ['JetBrains Mono', 'monospace'],
+              display: ['"Host Grotesk"', 'sans-serif'],
+              sans: ['"Instrument Sans"', 'sans-serif'],
+              body: ['"Instrument Sans"', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'monospace'],
             },
             colors: {
+              ground: '#fcfcfd',
+              'ground-muted': '#f3f4f6',
+              panel: '#ffffff',
+              ink: '#16191f',
+              'ink-secondary': '#454c58',
+              rule: '#dde0e6',
+              accent: {
+                DEFAULT: '#074ce0',
+                hover: '#063ec0',
+                light: '#f0f5ff'
+              },
+              field: '#16191f',
+              'on-field': '#fcfcfd',
+              'on-field-secondary': '#d0d4dd',
               brand: {
-                50: '#e8f0fe',
-                100: '#d2e3fc',
-                200: '#aecbfa',
-                300: '#8ab4f8',
-                400: '#669df6',
-                500: '#1a73e8', 
-                600: '#1967d2',
-                700: '#185abc',
-                800: '#174ea6',
-                900: '#103056',
+                50: '#f0f5ff',
+                100: '#e0ecff',
+                200: '#bad4fe',
+                300: '#89b6fd',
+                400: '#5290fb',
+                500: '#2369f6',
+                600: '#074ce0', // Electric blue action color
+                700: '#053db8',
+                800: '#063292',
+                900: '#0b2e75',
               },
               google: {
-                blue: '#1a73e8',
+                blue: '#074ce0',
                 red: '#d93025',
                 yellow: '#f9ab00',
                 green: '#1e8e3e',
-                gray: '#5f6368',
+                gray: '#454c58',
               },
               slate: {
-                50: '#f8f9fa',
-                100: '#f1f3f4',
-                200: '#e8eaed',
-                300: '#dadce0',
-                400: '#bdc1c6',
-                500: '#9aa0a6',
-                600: '#80868b',
-                700: '#5f6368',
-                800: '#3c4043', 
-                900: '#202124',
+                50: '#fcfcfd',
+                100: '#f3f4f6',
+                200: '#dde0e6',
+                300: '#c7cbd3',
+                400: '#949ba7',
+                500: '#5f6775',
+                600: '#454c58',
+                700: '#2d323c',
+                800: '#1e2229', 
+                900: '#16191f',
               }
             },
+            borderRadius: {
+              'panel': '12px',
+              'card': '12px'
+            },
             boxShadow: {
-              'google': '0 1px 2px 0 rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15)',
+              'panel': '0 1px 3px 0 rgba(22, 25, 31, 0.04), 0 4px 12px -2px rgba(22, 25, 31, 0.04)',
+              'lift': '0 4px 20px -2px rgba(7, 76, 224, 0.12), 0 2px 6px -1px rgba(22, 25, 31, 0.05)',
             }
           }
         }
@@ -68,22 +94,22 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
-      body { -webkit-font-smoothing: antialiased; background-color: #f8f9fa !important; color: #3c4043 !important; }
+      body { -webkit-font-smoothing: antialiased; background-color: #fcfcfd !important; color: #16191f !important; font-family: 'Instrument Sans', sans-serif; }
       .google-input {
-        transition: all 0.2s;
-        border: 1px solid #dadce0;
+        transition: all 0.16s ease-out;
+        border: 1px solid #dde0e6;
         background: #fff !important;
-        color: #202124 !important;
+        color: #16191f !important;
       }
       .google-input:focus {
-        border-color: #1a73e8;
-        box-shadow: 0 0 0 1px #1a73e8;
+        border-color: #074ce0;
+        box-shadow: 0 0 0 1px #074ce0;
       }
       @keyframes slideUp {
-        from { opacity: 0; transform: translateY(20px); }
+        from { opacity: 0; transform: translateY(16px); }
         to { opacity: 1; transform: translateY(0); }
       }
-      .animate-slide-up { animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+      .animate-slide-up { animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
     </style>
   <script type="importmap">
 {
@@ -98,7 +124,7 @@
 </script>
 <link rel="stylesheet" href="/index.css">
 </head>
-  <body class="bg-[#f8f9fa] text-[#3c4043] font-sans">
+  <body class="bg-[#fcfcfd] text-[#16191f] font-sans antialiased">
     <div id="root"></div>
   <script type="module" src="/index.tsx"></script>
 </body>

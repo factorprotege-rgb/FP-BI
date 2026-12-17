@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { INDICATORS, COMUNAS_RANKING } from '../constants';
-import { RiskData, CalculationResult, ReportState, AuditRecord, AIReportConfig, UserRole, AuditStatus, Client, Branch } from '../types';
+import { RiskData, CalculationResult, ReportState, AuditRecord, AIReportConfig, UserRole, AuditStatus, Client, Branch, RoleTask } from '../types';
 import { calculateScore, getVulnerabilityFromComuna, getPatrullajeFromComuna, validateRut, formatRut, getGeolocation } from '../utils';
 import IndicatorInput from './IndicatorInput';
 import Charts from './Charts';
@@ -20,6 +20,10 @@ import DS209Questionnaire from './DS209Questionnaire';
 import IntegratedResultsDashboard from './IntegratedResultsDashboard';
 import ActionPlanTracker from './ActionPlanTracker';
 import CommercialDashboard from './CommercialDashboard';
+import ProfileTaskManager from './ProfileTaskManager';
+import SupervisorInbox from './SupervisorInbox';
+import { SIMULATED_PROFILES, getProfileByRole } from '../constants/simulatedProfiles';
+import { SPDRiskManagementContainer } from './spd/SPDRiskManagementContainer';
 
 const INITIAL_DATA: RiskData = {
   entidad: '', rut: '', representanteLegal: '', medidasExistentes: '', giro: '', comuna: '', direccion: '', coords: '', evidencias: '', notas: '',
@@ -118,9 +122,25 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole>('consultant');
   const [showWelcome, setShowWelcome] = useState(true); 
-  const [mainTab, setMainTab] = useState<'commercial_dashboard' | 'audit_flow'>('audit_flow');
+  const [mainTab, setMainTab] = useState<'commercial_dashboard' | 'audit_flow' | 'spd_risk_management'>('spd_risk_management');
   const [registeredClients, setRegisteredClients] = useState<Client[]>([]);
   const [registeredBranches, setRegisteredBranches] = useState<Branch[]>([]);
+  
+  // Tareas simuladas por rol con persistencia local
+  const [simulatedTasks, setSimulatedTasks] = useState<RoleTask[]>(() => {
+    const saved = localStorage.getItem('fp_simulated_tasks');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {}
+    }
+    return SIMULATED_PROFILES.flatMap(p => p.tasks);
+  });
+  const [showTaskManager, setShowTaskManager] = useState(false);
+  const [showSupervisorInbox, setShowSupervisorInbox] = useState(false);
+  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
   const [activeStep, setActiveStep] = useState<number>(() => {
     const saved = localStorage.getItem('fp_active_step');
     return saved ? Number(saved) : 1;
@@ -321,6 +341,111 @@ export default function App() {
     }
   };
 
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const handleUpdateTaskStatus = (taskId: string, status: RoleTask['status']) => {
+    setSimulatedTasks(prev => {
+      const updated = prev.map(t => t.id === taskId ? { ...t, status } : t);
+      localStorage.setItem('fp_simulated_tasks', JSON.stringify(updated));
+      return updated;
+    });
+    showToast(status === 'completada' ? '✓ Tarea marcada como Completada' : 'Estado de tarea actualizado');
+  };
+
+  const handleAddTask = (newTask: Omit<RoleTask, 'id' | 'createdAt'>) => {
+    const task: RoleTask = {
+      ...newTask,
+      id: `task-${Date.now()}`,
+      createdAt: Date.now()
+    };
+    setSimulatedTasks(prev => {
+      const updated = [task, ...prev];
+      localStorage.setItem('fp_simulated_tasks', JSON.stringify(updated));
+      return updated;
+    });
+    showToast('Nueva tarea asignada exitosamente');
+  };
+
+  const handleExecuteTaskAction = (actionKey: RoleTask['actionKey']) => {
+    if (!actionKey) return;
+    setShowWelcome(false);
+    setShowTaskManager(false);
+    setShowSupervisorInbox(false);
+
+    switch (actionKey) {
+      case 'open_commercial_dashboard':
+        setMainTab('commercial_dashboard');
+        break;
+      case 'open_audit_flow':
+        setMainTab('audit_flow');
+        setActiveStep(2);
+        break;
+      case 'open_ds209':
+        setMainTab('audit_flow');
+        setActiveStep(3);
+        break;
+      case 'open_action_plan':
+        setMainTab('audit_flow');
+        setActiveStep(5);
+        break;
+      case 'open_ai_report':
+        setMainTab('audit_flow');
+        setActiveStep(6);
+        break;
+      case 'open_supervisor_inbox':
+        setShowSupervisorInbox(true);
+        break;
+      case 'load_demo':
+        loadHighRiskDemo();
+        break;
+      default:
+        setMainTab('audit_flow');
+    }
+  };
+
+  const handleSwitchRole = (newRole: UserRole, newName: string) => {
+    setUserRole(newRole);
+    setCurrentUser(newName);
+    localStorage.setItem('fp_role', newRole);
+    localStorage.setItem('fp_user', newName);
+    setShowProfileDropdown(false);
+    
+    if (newRole === 'gerente_comercial' || newRole === 'ejecutivo_comercial') {
+      setMainTab('commercial_dashboard');
+    } else if (newRole === 'supervisor') {
+      setMainTab('commercial_dashboard');
+    } else {
+      setMainTab('audit_flow');
+    }
+    
+    showToast(`Simulación cambiada a: ${getProfileByRole(newRole).title}`);
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    localStorage.removeItem('fp_user');
+    localStorage.removeItem('fp_role');
+    setShowWelcome(true);
+  };
+
+  const handleReviewAction = async (id: string, action: 'approve' | 'reject') => {
+    const audit = audits.find(a => a.id === id);
+    if (!audit) return;
+
+    const newStatus: AuditStatus = action === 'approve' ? 'approved' : 'rejected';
+    const updated = { ...audit, status: newStatus, lastModified: Date.now() };
+    await saveAuditToCloud(updated);
+    showToast(action === 'approve' ? '✓ Estudio Visado y Aprobado Oficialmente' : 'Estudio Rechazado con Observaciones');
+  };
+
+  const handleRoleChange = (newRole: UserRole) => {
+    setUserRole(newRole);
+    localStorage.setItem('fp_role', newRole);
+  };
+
   const startNewAudit = () => {
     const newId = uuid();
     setData({...INITIAL_DATA, auditorName: currentUser || ''});
@@ -444,15 +569,78 @@ export default function App() {
         setMainTab('commercial_dashboard');
         setShowWelcome(false);
       }}
+      onOpenSPDRiskManagement={() => {
+        setMainTab('spd_risk_management');
+        setShowWelcome(false);
+      }}
+      onOpenSupervisorInbox={() => {
+        setShowSupervisorInbox(true);
+        setShowWelcome(false);
+      }}
+      onOpenTaskManager={() => setShowTaskManager(true)}
       userRole={userRole} 
       userName={currentUser} 
       audits={audits}
+      tasks={simulatedTasks}
+      onExecuteTaskAction={handleExecuteTaskAction}
+      onUpdateTaskStatus={handleUpdateTaskStatus}
     />
   );
+
+  const activeProfile = getProfileByRole(userRole);
+  const myPendingTasksCount = simulatedTasks.filter(t => t.role === userRole && t.status !== 'completada').length;
 
   return (
     <div className={`min-h-screen font-sans transition-colors duration-300 ${isDarkMode ? 'bg-[#202124] text-slate-300' : 'bg-[#f8f9fa] text-slate-800'}`}>
       
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed top-20 right-6 z-50 animate-slide-down bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-5 py-3 rounded-2xl shadow-2xl border border-slate-700/50 flex items-center gap-3 text-xs font-bold">
+          <span>🔔</span>
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Task Manager Modal */}
+      <ProfileTaskManager 
+        isOpen={showTaskManager}
+        onClose={() => setShowTaskManager(false)}
+        currentRole={userRole}
+        currentUser={currentUser || ''}
+        tasks={simulatedTasks}
+        onUpdateTaskStatus={handleUpdateTaskStatus}
+        onAddTask={handleAddTask}
+        onExecuteAction={handleExecuteTaskAction}
+        onSwitchRole={handleSwitchRole}
+      />
+
+      {/* Supervisor Inbox Modal */}
+      {showSupervisorInbox && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#202124] rounded-3xl w-full max-w-5xl max-h-[90vh] overflow-y-auto border border-slate-200 dark:border-[#3c4043] shadow-2xl p-6 relative">
+            <button 
+              onClick={() => setShowSupervisorInbox(false)}
+              className="absolute top-6 right-6 w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 flex items-center justify-center font-bold"
+            >
+              ✕
+            </button>
+            <SupervisorInbox 
+              audits={audits}
+              onSelectAudit={(audit) => {
+                setData(audit);
+                setCurrentAuditId(audit.id);
+                setReport(prev => ({ ...prev, content: audit.reportContent || null }));
+                setActiveStep(1);
+                setActiveIndicatorIndex(0);
+                setMainTab('audit_flow');
+                setShowSupervisorInbox(false);
+              }}
+              onReviewAction={handleReviewAction}
+            />
+          </div>
+        </div>
+      )}
+
       <AuditManager 
         isOpen={showAuditManager} onClose={() => setShowAuditManager(false)}
         audits={audits} currentAuditId={currentAuditId}
@@ -472,26 +660,39 @@ export default function App() {
         onDelete={deleteAuditFromCloud} onImport={() => {}} onExport={() => {}}
       />
 
-      <header className={`sticky top-0 z-40 border-b transition-all duration-300 ${isDarkMode ? 'bg-[#202124] border-[#3c4043]' : 'bg-white border-slate-200'}`}>
+      <header className="sticky top-0 z-40 border-b border-[#dde0e6] bg-[#ffffff] transition-colors">
         <div className="max-w-screen-2xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <button onClick={() => setShowAuditManager(true)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors text-slate-500" title="Historial y Respaldos">
-              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+            <button onClick={() => setShowAuditManager(true)} className="p-2 hover:bg-[#f3f4f6] rounded-[8px] transition-colors text-[#454c58]" title="Historial y Respaldos">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
             </button>
             <div className="flex items-center gap-3 cursor-pointer" onClick={() => setShowWelcome(true)}>
               <SentryGuardLogo className="h-7 w-auto" />
-              <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 hidden sm:block"></div>
-              <h1 className="text-base font-bold tracking-tight text-slate-700 dark:text-slate-200 hidden sm:block">FACTOR PROTEGE BI</h1>
+              <div className="h-5 w-px bg-[#dde0e6] hidden sm:block"></div>
+              <h1 className="text-sm font-bold tracking-tight text-[#16191f] hidden sm:block font-display">FACTOR PROTEGE BI</h1>
             </div>
 
             {/* Main View Switcher Tabs */}
-            <div className="flex items-center bg-slate-100 dark:bg-[#303134] p-1 rounded-2xl ml-4">
+            <div className="flex items-center bg-[#f3f4f6] p-1 rounded-[10px] border border-[#dde0e6] ml-3">
+              <button 
+                onClick={() => setMainTab('spd_risk_management')}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-[8px] text-xs font-semibold transition-all ${
+                  mainTab === 'spd_risk_management'
+                    ? 'bg-[#ffffff] text-[#074ce0] shadow-xs'
+                    : 'text-[#454c58] hover:text-[#16191f]'
+                }`}
+              >
+                <span>🏛️</span>
+                <span className="hidden md:inline">Gestión Administrativa SPD (Res. 1820)</span>
+                <span className="md:hidden">Gestión SPD</span>
+              </button>
+
               <button 
                 onClick={() => setMainTab('commercial_dashboard')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-[8px] text-xs font-semibold transition-all ${
                   mainTab === 'commercial_dashboard'
-                    ? 'bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-400 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                    ? 'bg-[#ffffff] text-[#074ce0] shadow-xs'
+                    : 'text-[#454c58] hover:text-[#16191f]'
                 }`}
               >
                 <span>🏢</span>
@@ -501,31 +702,41 @@ export default function App() {
               
               <button 
                 onClick={() => setMainTab('audit_flow')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-[8px] text-xs font-semibold transition-all ${
                   mainTab === 'audit_flow'
-                    ? 'bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-400 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                    ? 'bg-[#ffffff] text-[#074ce0] shadow-xs'
+                    : 'text-[#454c58] hover:text-[#16191f]'
                 }`}
               >
                 <span>🛡️</span>
                 <span className="hidden md:inline">Estudio Técnico Activo</span>
                 <span className="md:hidden">Estudio</span>
               </button>
+
+              {userRole === 'supervisor' && (
+                <button 
+                  onClick={() => setShowSupervisorInbox(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-all"
+                >
+                  <span>📥</span>
+                  <span className="hidden lg:inline">Visación</span>
+                </button>
+              )}
             </div>
           </div>
 
           {/* Audit Steps only visible when active in audit flow */}
           {mainTab === 'audit_flow' && (
             <div className="flex-1 max-w-xl hidden xl:flex justify-center">
-               <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#303134] p-1 rounded-full w-full">
+               <div className="flex items-center gap-1 bg-[#f3f4f6] p-1 rounded-[10px] border border-[#dde0e6] w-full">
                   {STEPS.map(s => (
                     <button 
                       key={s.id}
                       onClick={() => setActiveStep(s.id)}
-                      className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-full text-[11px] font-bold transition-all ${activeStep === s.id ? 'bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-slate-500'}`}
+                      className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-[8px] text-[11px] font-semibold transition-all ${activeStep === s.id ? 'bg-[#ffffff] text-[#074ce0] shadow-xs' : 'text-[#454c58] hover:text-[#16191f]'}`}
                     >
-                      <span className={`w-4 h-4 flex items-center justify-center rounded-full text-[9px] ${activeStep >= s.id ? 'bg-brand-500 text-white' : 'bg-slate-300 dark:bg-slate-600'}`}>{s.id}</span>
-                      {s.title}
+                      <span className={`w-4 h-4 flex items-center justify-center rounded-full text-[9px] font-bold ${activeStep === s.id ? 'bg-[#074ce0] text-white' : activeStep > s.id ? 'bg-[#16191f] text-white' : 'bg-[#dde0e6] text-[#454c58]'}`}>{s.id}</span>
+                      <span className="truncate">{s.title.split(' ')[0]}</span>
                     </button>
                   ))}
                </div>
@@ -533,37 +744,138 @@ export default function App() {
           )}
 
           <div className="flex items-center gap-2">
+             {/* Task Manager Button */}
+             <button
+               onClick={() => setShowTaskManager(true)}
+               className="dp-btn-secondary text-xs py-1.5 px-3 gap-1.5"
+               title="Ver mis tareas asignadas por rol"
+             >
+               <span>📋 Tareas</span>
+               {myPendingTasksCount > 0 && (
+                 <span className="w-4 h-4 rounded-full bg-[#074ce0] text-white text-[9px] flex items-center justify-center font-bold">
+                   {myPendingTasksCount}
+                 </span>
+               )}
+             </button>
+
              {/* Dynamic Auto-save Offline Status Badge */}
-             <div className="mr-2 hidden md:flex items-center gap-1.5 px-3 py-1 bg-green-500/10 text-green-600 dark:text-green-400 border border-green-200 dark:border-green-800/30 rounded-full text-xs font-semibold select-none">
-               <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
+             <div className="mr-1 hidden 2xl:flex items-center gap-1.5 px-2.5 py-1 text-xs text-[#454c58] select-none font-mono text-[11px]">
+               <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
                <span>Auto-guardado DB</span>
              </div>
              
-             <button onClick={() => setShowTutorial(true)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-google-blue" title="Ver Tutorial"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2-2v8a2 2 0 002 2z" /></svg></button>
-             <button onClick={() => setShowPresentation(true)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500" title="Modo Presentación"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" /></svg></button>
-             <button onClick={toggleFullscreen} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500" title={isFullscreen ? "Salir de Pantalla Completa" : "Pantalla Completa"}>
+             <button onClick={() => setShowTutorial(true)} className="p-2 hover:bg-[#f3f4f6] rounded-[8px] text-[#074ce0]" title="Ver Tutorial"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2-2v8a2 2 0 002 2z" /></svg></button>
+             <button onClick={() => setShowPresentation(true)} className="p-2 hover:bg-[#f3f4f6] rounded-[8px] text-[#454c58]" title="Modo Presentación"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" /></svg></button>
+             <button onClick={toggleFullscreen} className="p-2 hover:bg-[#f3f4f6] rounded-[8px] text-[#454c58]" title={isFullscreen ? "Salir de Pantalla Completa" : "Pantalla Completa"}>
                 {isFullscreen ? (
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 9L4 4m0 0l3 0m-3 0l0 3m11-3l5 5m0 0l-3 0m3 0l0-3m-5 11l5-5m0 0l-3 0m3 0l0 3M9 15l-5 5m0 0l3 0m-3 0l0-3" /></svg>
                 ) : (
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5h-4m4 0v-4m0 4l-5-5" /></svg>
                 )}
              </button>
-             <button onClick={() => setIsDarkMode(!isDarkMode)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500">{isDarkMode ? '☀️' : '🌙'}</button>
+             <button onClick={() => setIsDarkMode(!isDarkMode)} className="p-2 hover:bg-[#f3f4f6] rounded-[8px] text-[#454c58]">{isDarkMode ? '☀️' : '🌙'}</button>
              {userRole === 'consultant' && (
-                <button onClick={loadHighRiskDemo} className="px-4 py-1.5 bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-brand-800 rounded-full text-xs font-bold hover:bg-brand-100 transition hidden sm:block">Demo</button>
+                <button onClick={loadHighRiskDemo} className="dp-btn-secondary text-xs py-1.5 px-3 hidden sm:inline-flex">Demo</button>
              )}
-             <div className="w-8 h-8 rounded-full bg-brand-600 flex items-center justify-center text-white text-xs font-bold ml-2 shadow-sm">{currentUser?.charAt(0)}</div>
+
+             {/* Profile Simulator Dropdown */}
+             <div className="relative">
+               <button
+                 onClick={() => setShowProfileDropdown(!showProfileDropdown)}
+                 className="flex items-center gap-2 pl-2 pr-3 py-1.5 bg-[#ffffff] hover:bg-[#f3f4f6] rounded-[8px] border border-[#dde0e6] transition"
+               >
+                 <div className="w-6 h-6 rounded-[6px] bg-[#074ce0] flex items-center justify-center text-white text-xs font-bold shadow-xs">
+                   {activeProfile.avatarIcon}
+                 </div>
+                 <div className="text-left hidden md:block">
+                   <div className="text-[11px] font-semibold text-[#16191f] leading-tight font-display">
+                     {currentUser?.split(' ')[0]}
+                   </div>
+                   <div className="text-[9px] text-[#454c58] uppercase tracking-wider font-mono">
+                     {activeProfile.title.split(' ')[0]}
+                   </div>
+                 </div>
+                 <span className="text-[10px] text-[#454c58]">▼</span>
+               </button>
+
+               {/* Dropdown Menu */}
+               {showProfileDropdown && (
+                 <div className="absolute right-0 mt-2 w-72 bg-[#ffffff] rounded-[12px] shadow-lg border border-[#dde0e6] py-2 z-50 animate-slide-up">
+                   <div className="px-4 py-2 border-b border-[#dde0e6]">
+                     <p className="text-[10px] uppercase font-semibold text-[#454c58] font-mono tracking-wider">Simulación Activa</p>
+                     <p className="text-xs font-bold text-[#16191f] font-display">{activeProfile.title}</p>
+                     <p className="text-[11px] text-[#454c58]">{currentUser} · {activeProfile.zone}</p>
+                   </div>
+
+                   <div className="py-1">
+                     <p className="px-4 py-1 text-[10px] uppercase font-semibold text-[#454c58] font-mono tracking-wider">Cambiar Rol en Caliente</p>
+                     {SIMULATED_PROFILES.map((p) => (
+                       <button
+                         key={p.role}
+                         onClick={() => handleSwitchRole(p.role, p.simulatedUserName || p.name)}
+                         className={`w-full text-left px-4 py-2 text-xs flex items-center justify-between hover:bg-[#f3f4f6] transition ${
+                           p.role === userRole ? 'bg-[#f0f5ff] font-semibold text-[#074ce0]' : 'text-[#16191f]'
+                         }`}
+                       >
+                         <span className="flex items-center gap-2">
+                           <span>{p.avatarIcon}</span>
+                           <span>{p.title}</span>
+                         </span>
+                         {p.role === userRole && <span className="text-[#074ce0] text-xs font-bold">✓</span>}
+                       </button>
+                     ))}
+                   </div>
+
+                   <div className="border-t border-[#dde0e6] pt-1">
+                     <button
+                       onClick={() => {
+                         setShowProfileDropdown(false);
+                         setShowTaskManager(true);
+                       }}
+                       className="w-full text-left px-4 py-2 text-xs text-[#16191f] hover:bg-[#f3f4f6] flex items-center gap-2"
+                     >
+                       <span>📋</span>
+                       <span>Abrir Centro de Tareas</span>
+                     </button>
+                     <button
+                       onClick={handleLogout}
+                       className="w-full text-left px-4 py-2 text-xs text-red-600 hover:bg-red-50 flex items-center gap-2 font-semibold"
+                     >
+                       <span>🚪</span>
+                       <span>Cerrar Sesión</span>
+                     </button>
+                   </div>
+                 </div>
+               )}
+             </div>
           </div>
         </div>
       </header>
 
       <main className="max-w-screen-2xl mx-auto px-4 py-6 pb-32">
+        {mainTab === 'spd_risk_management' && (
+          <div className="animate-fade-in">
+            <SPDRiskManagementContainer
+              auditsDisponibles={audits}
+              onOpenAuditFlow={(auditData) => {
+                if (auditData) {
+                  setData(prev => ({ ...prev, ...auditData }));
+                }
+                setMainTab('audit_flow');
+                setActiveStep(2);
+              }}
+            />
+          </div>
+        )}
+
         {mainTab === 'commercial_dashboard' && (
           <div className="animate-fade-in">
             <CommercialDashboard 
               audits={audits}
               currentUser={currentUser}
+              userName={currentUser || 'Evaluador'}
               userRole={userRole}
+              onRoleChange={handleRoleChange}
               onOpenAudit={handleOpenAuditFromDashboard}
               onStartNewForBranch={handleStartNewForBranch}
             />
@@ -576,14 +888,14 @@ export default function App() {
               <div className="max-w-4xl mx-auto space-y-8 animate-slide-up">
                 
                 {/* Pre-fill / Quick Selector from registered Clients & Branches */}
-                <div className="bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-900/40 rounded-3xl p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="bg-[#f3f4f6] border border-[#dde0e6] rounded-[12px] p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-bold text-lg">
+                    <div className="w-10 h-10 rounded-[8px] bg-[#ffffff] border border-[#dde0e6] text-[#074ce0] flex items-center justify-center font-bold text-lg">
                       🏢
                     </div>
                     <div>
-                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">Asociar con Cartera de Clientes / Sucursales</h4>
-                      <p className="text-xs text-slate-500">Seleccione un cliente registrado para auto-completar RUT, Razón Social, Giro y Representante:</p>
+                      <h4 className="font-display font-bold text-sm text-[#16191f]">Asociar con Cartera de Clientes / Sucursales</h4>
+                      <p className="text-xs text-[#454c58]">Seleccione un cliente registrado para auto-completar RUT, Razón Social, Giro y Representante:</p>
                     </div>
                   </div>
 
@@ -606,7 +918,7 @@ export default function App() {
                           }));
                         }
                       }}
-                      className="px-4 py-2.5 bg-white dark:bg-[#202124] border border-slate-200 dark:border-[#3c4043] rounded-2xl text-xs font-bold outline-none text-slate-700 dark:text-slate-200"
+                      className="dp-input px-3 py-2 text-xs font-medium"
                     >
                       <option value="">Seleccionar Cliente RUT...</option>
                       {registeredClients.map(c => (
@@ -616,16 +928,16 @@ export default function App() {
 
                     <button 
                       onClick={() => setMainTab('commercial_dashboard')}
-                      className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-2xl transition whitespace-nowrap"
+                      className="dp-btn-primary text-xs py-2 px-3 whitespace-nowrap"
                     >
                       Ver Cartera →
                     </button>
                   </div>
                 </div>
 
-                <div className="bg-white dark:bg-[#202124] rounded-3xl border border-slate-200 dark:border-[#3c4043] p-10 shadow-sm">
-                  <h2 className="text-2xl font-medium mb-8 text-slate-800 dark:text-white flex items-center gap-4">
-                    <span className="w-10 h-10 rounded-2xl bg-brand-500 text-white flex items-center justify-center text-lg font-bold">1</span>
+                <div className="bg-[#ffffff] rounded-[12px] border border-[#dde0e6] p-8 shadow-xs">
+                  <h2 className="font-display text-2xl font-bold mb-8 text-[#16191f] flex items-center gap-3 tracking-tight">
+                    <span className="w-8 h-8 rounded-[6px] bg-[#074ce0] text-white flex items-center justify-center text-sm font-bold">1</span>
                     Individualización de la Entidad y Perfil Operacional
                   </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8">
@@ -859,7 +1171,12 @@ export default function App() {
                       }} className="flex-1 py-4 bg-brand-600 hover:bg-brand-700 text-white rounded-2xl font-bold shadow-lg transition">Generar Estudio Completo</button>
                       <button onClick={async () => {
                         const url = await generatePDFBlob(data, result, report.content || '', "charts-container");
-                        window.open(url, '_blank');
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `Estudio_Seguridad_${(data.entidad || 'Entidad').replace(/\s+/g, '_')}.pdf`;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
                       }} disabled={!report.content} className="px-8 py-4 border border-slate-300 dark:border-slate-700 rounded-2xl font-bold hover:bg-slate-50 transition disabled:opacity-50">Exportar PDF</button>
                    </div>
                 </div>

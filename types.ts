@@ -12,6 +12,40 @@ export type CommercialOutcome = 'sin_cotizar' | 'cotizado' | 'ganada' | 'perdida
 
 export type ClientType = 'unica' | 'multisucursal';
 
+export interface RoleTask {
+  id: string;
+  role: UserRole;
+  title: string;
+  description: string;
+  category: 'Comercial' | 'Técnica' | 'Supervisión' | 'Fiscalización' | 'Administrativa';
+  priority: 'alta' | 'media' | 'baja';
+  status: 'pendiente' | 'en_proceso' | 'completada';
+  dueDate: string;
+  targetEntity?: string;
+  actionKey?: 'open_commercial_dashboard' | 'open_audit_flow' | 'open_ds209' | 'open_action_plan' | 'open_ai_report' | 'open_supervisor_inbox' | 'load_demo';
+  notes?: string;
+  assignedBy?: string;
+  createdAt?: number;
+  completedAt?: number;
+}
+
+export interface SimulatedProfile {
+  id: string;
+  role: UserRole;
+  name: string;
+  simulatedUserName?: string;
+  title: string;
+  email: string;
+  phone: string;
+  zone: string;
+  avatarIcon: string;
+  badgeColor: string;
+  accentColor: string;
+  description: string;
+  responsibilities: string[];
+  tasks: RoleTask[];
+}
+
 export interface AppUser {
   id: string;
   email: string;
@@ -50,6 +84,14 @@ export interface Branch {
   montoCotizadoTotal?: number; // CLP
   montoGanadoTotal?: number; // CLP
   montoPerdidoTotal?: number; // CLP
+  ejecutivoAsignado?: string;
+  supervisorAsignado?: string;
+  seguridadActual?: { medidasExistentes?: string; [key: string]: any };
+  personal?: number;
+  afluenciaDiaria?: number;
+  valorActivosEstimado?: number;
+  flujoEfectivoDiario?: number;
+  superficieM2?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -70,6 +112,7 @@ export interface Client {
   // Asignaciones de equipo
   ejecutivoId?: string;
   ejecutivoNombre?: string;
+  ejecutivoAsignado?: string;
   supervisorId?: string;
   supervisorNombre?: string;
   
@@ -234,7 +277,7 @@ export interface RiskData {
   clasificacionEntorno?: string;
   nivelDelictual?: string;
   entorno?: string;
-  rutasEscape?: string;
+  rutasEscape?: string | string[];
   delitosFrecuentes?: string;
 
   // Protocols

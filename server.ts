@@ -7,12 +7,16 @@ import { GoogleGenAI } from "@google/genai";
 async function startServer() {
   const app = express();
 
-  const PORT = Number(process.env.PORT) || 3000;
+  const PORT = 3000;
 
   const __filename = fileURLToPath(import.meta.url);
   const __dirname = path.dirname(__filename);
 
   app.use(express.json({ limit: "20mb" }));
+
+  app.get("/api/health", (_req, res) => {
+    res.status(200).json({ status: "ok", port: PORT });
+  });
 
   app.get("/health", (_req, res) => {
     res.status(200).json({
@@ -54,6 +58,14 @@ async function startServer() {
         }
       });
 
+      const formatCLP = (val: number) => {
+        return new Intl.NumberFormat("es-CL", {
+          style: "currency",
+          currency: "CLP",
+          maximumFractionDigits: 0
+        }).format(Number.isFinite(val) ? val : 0);
+      };
+
       const matrixDetails = (result?.details || [])
         .map(
           (d: any) =>
@@ -86,14 +98,6 @@ HALLAZGO DE CAMPO: "${
             `- [PRIORIDAD ${act.priority?.toUpperCase?.() || 'MEDIA'}] ${act.title} | Categoría: ${act.category} | Estado: ${act.status} (${act.progress}%) | Quién Ejecuta/Mitiga: ${act.executor || 'FACTOR PROTEGE'} | Responsable Cliente: ${act.responsible} | Venta/Resultado Comercial: ${act.commercialOutcome || 'cotizado'} (${formatCLP(act.opportunityValue || act.budgetEstimate || 0)}) | Plazo: ${act.dueDate} | Presupuesto: ${formatCLP(act.budgetEstimate || 0)} | Acción: ${act.actionRequired}`
         )
         .join("\n");
-
-      const formatCLP = (val: number) => {
-        return new Intl.NumberFormat("es-CL", {
-          style: "currency",
-          currency: "CLP",
-          maximumFractionDigits: 0
-        }).format(Number.isFinite(val) ? val : 0);
-      };
 
       const systemPrompt = `Eres un Asesor Consultor Senior de Seguridad del más alto nivel jerárquico en Chile y especialista corporativo en la Ley N° 21.659 de Seguridad Privada, el Decreto Supremo N° 209 y la Resolución Exenta N° 1.820 de la Prefectura de Seguridad Privada de Carabineros de Chile (OS10). 
 

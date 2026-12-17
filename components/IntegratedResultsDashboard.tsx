@@ -7,6 +7,7 @@ import BudgetEstimator from './BudgetEstimator';
 interface Props {
   result: CalculationResult;
   data: RiskData;
+  opacity?: number;
 }
 
 export default function IntegratedResultsDashboard({ result, data }: Props) {
@@ -30,7 +31,7 @@ export default function IntegratedResultsDashboard({ result, data }: Props) {
       {/* Visual Navigation Tabs */}
       <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl max-w-2xl">
         {[
-          { id: 'matrix', label: 'Matriz RE 1820', icon: '📝' },
+          { id: 'matrix', label: 'Matriz RE 1820 (SPD)', icon: '📝' },
           { id: 'ds209', label: 'Vulnerabilidades DS 209', icon: '🛡️' },
           { id: 'gaps', label: 'Informe de Brechas', icon: '⚠️' },
           { id: 'protocols', label: 'Estado de Protocolos', icon: '📋' }
@@ -86,7 +87,7 @@ export default function IntegratedResultsDashboard({ result, data }: Props) {
               { label: 'Entorno Delictivo', score: ds209Result.pEntorno, icon: '🌍' },
               { label: 'Física / Cierres', score: ds209Result.pVulFisica, icon: '🧱' },
               { label: 'CCTV y Alarmas', score: ds209Result.pVulTec, icon: '📹' },
-              { label: 'OS-10 / Personal', score: ds209Result.pVulHumana, icon: '👮' },
+              { label: 'Dotación y Seg. Humana', score: ds209Result.pVulHumana, icon: '👮' },
               { label: 'Protocolos Activos', score: ds209Result.pProtocolo, icon: '📋' }
             ].map((dim, idx) => (
               <div key={idx} className="p-5 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-slate-100 dark:border-slate-800 flex flex-col items-center text-center">

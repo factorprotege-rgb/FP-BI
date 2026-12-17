@@ -75,35 +75,43 @@ export const seedEnterpriseDataIfEmpty = async (): Promise<void> => {
     const SEED_USERS: AppUser[] = [
       {
         id: 'usr_gerente',
-        name: 'Mauricio Donoso Ovalle',
+        name: 'Carlos Mendoza Valdés',
         email: 'gerente@factorprotege.cl',
         role: 'gerente_comercial',
-        phone: '+56 9 9123 4567',
+        phone: '+56 9 8452 1190',
         zone: 'Nacional'
       },
       {
         id: 'usr_supervisor_1',
-        name: 'Carlos Valenzuela Ríos',
+        name: 'Claudia Morales Riquelme',
         email: 'supervisor@factorprotege.cl',
         role: 'supervisor',
-        phone: '+56 9 8234 5678',
+        phone: '+56 9 7321 9940',
         zone: 'Región Metropolitana y Centro'
       },
       {
         id: 'usr_supervisor_2',
-        name: 'Felipe Morales Araya',
-        email: 'felipe.supervisor@factorprotege.cl',
+        name: 'Carlos Valenzuela Ríos',
+        email: 'cvalenzuela@factorprotege.cl',
         role: 'supervisor',
-        phone: '+56 9 7345 6789',
+        phone: '+56 9 8234 5678',
         zone: 'Zona Norte y V Región'
+      },
+      {
+        id: 'usr_ejecutivo_rodrigo',
+        name: 'Rodrigo Santander Palma',
+        email: 'ejecutivo@factorprotege.cl',
+        role: 'ejecutivo_comercial',
+        phone: '+56 9 9123 4402',
+        zone: 'Santiago Oriente y Centro (Grandes Cuentas)'
       },
       {
         id: 'usr_ejecutivo_1',
         name: 'Andrés Silva Vergara',
-        email: 'ejecutivo@factorprotege.cl',
+        email: 'andres.silva@factorprotege.cl',
         role: 'ejecutivo_comercial',
         phone: '+56 9 6456 7890',
-        zone: 'Grandes Cuentas Retail'
+        zone: 'Grandes Cuentas Retail & Mall'
       },
       {
         id: 'usr_ejecutivo_2',
@@ -111,7 +119,15 @@ export const seedEnterpriseDataIfEmpty = async (): Promise<void> => {
         email: 'valentina.ejecutiva@factorprotege.cl',
         role: 'ejecutivo_comercial',
         phone: '+56 9 5567 8901',
-        zone: 'Logística y Centros Médicos'
+        zone: 'Logística, Centros Médicos y Salud'
+      },
+      {
+        id: 'usr_ejecutivo_3',
+        name: 'Christian Varas Toledo',
+        email: 'christian.varas@factorprotege.cl',
+        role: 'ejecutivo_comercial',
+        phone: '+56 9 4432 1098',
+        zone: 'Centros Industriales y Distribución'
       }
     ];
 
@@ -128,10 +144,10 @@ export const seedEnterpriseDataIfEmpty = async (): Promise<void> => {
         cargoContacto: 'Gerente General Retail',
         email: 'seguridad.corporativa@cencosud.cl',
         telefono: '+56 2 2959 0000',
-        ejecutivoId: 'usr_ejecutivo_1',
-        ejecutivoNombre: 'Andrés Silva Vergara',
+        ejecutivoId: 'usr_ejecutivo_rodrigo',
+        ejecutivoNombre: 'Rodrigo Santander Palma',
         supervisorId: 'usr_supervisor_1',
-        supervisorNombre: 'Carlos Valenzuela Ríos',
+        supervisorNombre: 'Claudia Morales Riquelme',
         sucursalesCount: 4,
         totalMontoCotizado: 46300000,
         totalMontoGanado: 23100000,
@@ -151,10 +167,10 @@ export const seedEnterpriseDataIfEmpty = async (): Promise<void> => {
         cargoContacto: 'Jefe de Operaciones y Prevención',
         email: 'itapia@logisticacentral.cl',
         telefono: '+56 2 2450 1200',
-        ejecutivoId: 'usr_ejecutivo_2',
-        ejecutivoNombre: 'Valentina Gómez Salinas',
+        ejecutivoId: 'usr_ejecutivo_rodrigo',
+        ejecutivoNombre: 'Rodrigo Santander Palma',
         supervisorId: 'usr_supervisor_1',
-        supervisorNombre: 'Carlos Valenzuela Ríos',
+        supervisorNombre: 'Claudia Morales Riquelme',
         sucursalesCount: 1,
         totalMontoCotizado: 24800000,
         totalMontoGanado: 19500000,
@@ -831,3 +847,16 @@ export const getAppUsers = async (): Promise<AppUser[]> => {
     req.onerror = () => reject(req.error);
   });
 };
+
+export const deleteEnterpriseAudit = async (auditId: string): Promise<void> => {
+  const db = await openEnterpriseDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORES.AUDITS, 'readwrite');
+    const store = tx.objectStore(STORES.AUDITS);
+    const req = store.delete(auditId);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+};
+
+export const deleteAuditFromCloud = deleteEnterpriseAudit;

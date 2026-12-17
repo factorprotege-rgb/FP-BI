@@ -1,133 +1,310 @@
-
 import React, { useState } from 'react';
 import { UserRole } from '../types';
-import { loginWithFirebase } from '../services/firebaseService';
+import { SIMULATED_PROFILES } from '../constants/simulatedProfiles';
 import SentryGuardLogo from './SentryGuardLogo';
 
 interface Props {
   onLogin: (username: string, role: UserRole) => void;
 }
 
-const PROFILES = [
-  { id: 'gerente_comercial', label: 'Gerente Comercial', email: 'gerente@factorprotege.cl', color: '#1a73e8', desc: 'Visualización global de cartera, clientes por RUT, sucursales y conversión comercial' },
-  { id: 'supervisor', label: 'Supervisor Zonal', email: 'supervisor@factorprotege.cl', color: '#1e8e3e', desc: 'Control técnico de sucursales, visación de auditorías y mitigación de brechas' },
-  { id: 'ejecutivo_comercial', label: 'Ejecutivo Comercial', email: 'ejecutivo@factorprotege.cl', color: '#f59e0b', desc: 'Gestión directa de clientes, carga de evaluaciones por sucursal y cotizaciones' },
-  { id: 'consultant', label: 'Evaluador Certificado', email: 'admin@factorprotege.cl', color: '#9333ea', desc: 'Evaluador técnico de campo y levantamiento DS 209' }
-];
-
-const Login: React.FC<Props> = ({ onLogin }) => {
-  const [selectedProfileId, setSelectedProfileId] = useState(PROFILES[0].id);
-  const [password, setPassword] = useState('');
+export const Login: React.FC<Props> = ({ onLogin }) => {
+  const [activeTab, setActiveTab] = useState<'simulator' | 'credentials'>('simulator');
+  const [selectedProfileId, setSelectedProfileId] = useState(SIMULATED_PROFILES[0].role);
+  const [password, setPassword] = useState('factor2026');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [selectedForDetail, setSelectedForDetail] = useState<string>(SIMULATED_PROFILES[0].role);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSimulatedFastLogin = (role: UserRole, name: string) => {
+    setLoading(true);
+    setTimeout(() => {
+      onLogin(name, role);
+      setLoading(false);
+    }, 350);
+  };
+
+  const handleCredentialSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    const profile = PROFILES.find(p => p.id === selectedProfileId);
+    const profile = SIMULATED_PROFILES.find(p => p.role === selectedProfileId);
     if (!profile) return;
 
-    try {
-      await loginWithFirebase(profile.email, password);
-      let role: UserRole = profile.id as UserRole;
-      let displayName = profile.label.toUpperCase();
-      onLogin(displayName, role);
-    } catch (err: any) {
-      setError('Contraseña incorrecta. Intente nuevamente.');
-    } finally {
+    setTimeout(() => {
+      onLogin(profile.name, profile.role);
       setLoading(false);
-    }
+    }, 400);
   };
 
+  const activeDetailProfile = SIMULATED_PROFILES.find(p => p.role === selectedForDetail) || SIMULATED_PROFILES[0];
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-slate-50">
-      <div className="w-full max-w-[450px] bg-white border border-slate-200 rounded-lg shadow-google p-8 md:p-10 animate-slide-up flex flex-col">
-        
-        <div className="flex flex-col items-center mb-8">
-          <div className="mb-6 h-24 flex items-center justify-center">
-            <SentryGuardLogo className="h-20 w-auto" />
-          </div>
-          <h1 className="text-2xl font-normal text-[#202124] text-center">Inicia sesión</h1>
-          <p className="text-sm text-slate-600 mt-2">Continúa en FACTOR PROTEGE BI</p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-8">
-          
-          <div className="space-y-1 relative group">
-            <label className="absolute -top-2.5 left-3 px-1.5 bg-white text-xs font-medium text-[#1a73e8] z-10">Perfil de acceso</label>
-            <div className="relative">
-              <select 
-                value={selectedProfileId}
-                onChange={(e) => setSelectedProfileId(e.target.value)}
-                className="w-full h-14 border border-[#dadce0] rounded-md px-4 outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] bg-white text-[#202124] text-base appearance-none cursor-pointer transition-all pr-10"
-              >
-                {PROFILES.map(p => (
-                  <option key={p.id} value={p.id} className="text-slate-900">{p.label}</option>
-                ))}
-              </select>
-              <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
-              </div>
-            </div>
-          </div>
-          
-          <div className="space-y-1 relative group">
-            <label className="absolute -top-2.5 left-3 px-1.5 bg-white text-xs font-medium text-[#5f6368] group-focus-within:text-[#1a73e8] z-10 transition-colors">Ingresa tu contraseña</label>
-            <input 
-              type="password" 
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full h-14 border border-[#dadce0] rounded-md px-4 outline-none focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8] bg-white text-[#202124] text-base transition-all"
-              required
-            />
-            <div className="flex justify-start pt-1">
-               <button type="button" className="text-sm font-bold text-[#1a73e8] hover:bg-brand-50 px-1 py-0.5 rounded transition">¿Has olvidado tu contraseña?</button>
-            </div>
-          </div>
-
-          {error && (
-            <div className="flex items-center gap-2 text-xs text-[#d93025] font-medium p-3 bg-red-50 rounded-md border border-red-100">
-              <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              {error}
-            </div>
-          )}
-
-          <div className="flex items-center justify-between pt-4">
-            <button 
-              type="button"
-              className="text-[#1a73e8] text-sm font-bold px-3 py-2 rounded-md hover:bg-brand-50 transition-all"
-            >
-              Crear cuenta
-            </button>
-            <button 
-              type="submit" 
-              disabled={loading}
-              className="min-w-[100px] h-10 px-6 bg-[#1a73e8] hover:bg-[#1967d2] text-white font-bold rounded-md shadow-sm transition-all transform active:scale-95 disabled:opacity-50 flex items-center justify-center text-sm"
-            >
-              {loading ? (
-                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              ) : 'Siguiente'}
-            </button>
-          </div>
-        </form>
-        
-        <div className="mt-12 flex flex-wrap justify-between items-center text-xs text-[#5f6368] gap-4">
-          <div className="flex gap-4">
-             <span className="hover:text-[#202124] cursor-pointer transition-colors">Privacidad</span>
-             <span className="hover:text-[#202124] cursor-pointer transition-colors">Condiciones</span>
-          </div>
-          <div className="flex items-center gap-2 cursor-pointer hover:bg-slate-100 px-2 py-1 rounded transition-colors">
-             Español (Chile) <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
-          </div>
-        </div>
-      </div>
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-8 bg-[#fcfcfd] text-[#16191f] font-sans selection:bg-[#074ce0]/10 selection:text-[#074ce0]">
       
-      <div className="mt-8 text-[11px] text-[#5f6368] font-medium tracking-wide flex items-center gap-2">
-        <span className="w-1.5 h-1.5 rounded-full bg-google-green"></span>
-        FACTOR PROTEGE BI © 2026 • SEGURIDAD PRIVADA INTELIGENTE
+      {/* Container Box */}
+      <div className="w-full max-w-5xl bg-[#ffffff] border border-[#dde0e6] rounded-[16px] shadow-sm p-6 sm:p-10 flex flex-col space-y-8 animate-slide-up">
+        
+        {/* Top Branding & Header */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border-b border-[#dde0e6] pb-6">
+          <div className="flex items-center gap-4">
+            <SentryGuardLogo className="h-10 w-auto" />
+            <div className="h-6 w-px bg-[#dde0e6] hidden sm:block"></div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-[#074ce0] uppercase tracking-wider font-mono">
+                  Ley 21.659 · DS 209
+                </span>
+              </div>
+              <p className="text-xs text-[#454c58] mt-0.5">
+                Plataforma de Auditoría Técnica, Evaluación de Vulnerabilidades y Gestión Comercial
+              </p>
+            </div>
+          </div>
+
+          {/* Mode Switcher Tabs */}
+          <div className="flex bg-[#f3f4f6] p-1 rounded-[10px] border border-[#dde0e6] self-stretch sm:self-auto">
+            <button
+              onClick={() => setActiveTab('simulator')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-[8px] text-xs font-semibold transition-all ${
+                activeTab === 'simulator'
+                  ? 'bg-[#ffffff] text-[#074ce0] shadow-xs'
+                  : 'text-[#454c58] hover:text-[#16191f]'
+              }`}
+            >
+              <span>⚡</span>
+              <span>Simulador por Perfil</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('credentials')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-[8px] text-xs font-semibold transition-all ${
+                activeTab === 'credentials'
+                  ? 'bg-[#ffffff] text-[#074ce0] shadow-xs'
+                  : 'text-[#454c58] hover:text-[#16191f]'
+              }`}
+            >
+              <span>🔑</span>
+              <span>Credenciales</span>
+            </button>
+          </div>
+        </div>
+
+        {/* TAB 1: SIMULATION MODE */}
+        {activeTab === 'simulator' && (
+          <div className="space-y-6">
+            
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-2xl font-bold text-[#16191f] tracking-tight">
+                  Seleccione un Perfil para Iniciar la Operación
+                </h2>
+                <p className="text-xs text-[#454c58] mt-1">
+                  Cada rol cuenta con responsabilidades normativas, permisos y tareas asignadas diferenciadas:
+                </p>
+              </div>
+              <span className="text-xs font-mono font-semibold text-[#454c58] bg-[#f3f4f6] border border-[#dde0e6] px-3 py-1 rounded-[6px] self-start md:self-auto">
+                5 Roles Parametrizados
+              </span>
+            </div>
+
+            {/* Profile Grid Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {SIMULATED_PROFILES.map((profile) => {
+                const pendingTasks = profile.tasks.filter(t => t.status !== 'completada').length;
+                const isSelected = selectedForDetail === profile.role;
+
+                return (
+                  <div
+                    key={profile.id}
+                    onClick={() => setSelectedForDetail(profile.role)}
+                    className={`p-5 rounded-[12px] border transition-all duration-160 flex flex-col justify-between cursor-pointer ${
+                      isSelected
+                        ? 'border-[#074ce0] bg-[#ffffff] shadow-sm ring-1 ring-[#074ce0]'
+                        : 'border-[#dde0e6] bg-[#fcfcfd] hover:border-[#c7cbd3] hover:bg-[#ffffff]'
+                    }`}
+                  >
+                    <div>
+                      {/* Top Header of Card */}
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-[8px] bg-[#f3f4f6] border border-[#dde0e6] flex items-center justify-center text-xl">
+                            {profile.avatarIcon}
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-mono font-semibold text-[#074ce0] uppercase tracking-wider block">
+                              {profile.role.replace('_', ' ')}
+                            </span>
+                            <h3 className="font-display text-sm font-bold text-[#16191f]">
+                              {profile.name}
+                            </h3>
+                          </div>
+                        </div>
+
+                        {pendingTasks > 0 && (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-[4px] bg-[#f3f4f6] text-[#454c58] border border-[#dde0e6]">
+                            {pendingTasks} tareas
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Cargo and Zone */}
+                      <div className="space-y-1 mb-3">
+                        <p className="text-xs font-semibold text-[#16191f]">
+                          {profile.title}
+                        </p>
+                        <p className="text-[11px] text-[#454c58] truncate">
+                          Zona: {profile.zone}
+                        </p>
+                      </div>
+
+                      {/* Preview of key tasks */}
+                      <div className="space-y-1 pt-2 border-t border-[#dde0e6] mb-4">
+                        <span className="text-[10px] uppercase font-semibold text-[#454c58] tracking-wider block">
+                          Tareas Clave:
+                        </span>
+                        {profile.tasks.slice(0, 2).map(t => (
+                          <div key={t.id} className="text-[11px] text-[#454c58] flex items-start gap-1.5 truncate">
+                            <span className="text-[#074ce0] font-bold">·</span>
+                            <span className="truncate">{t.title}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Fast Login Button */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSimulatedFastLogin(profile.role, profile.name);
+                      }}
+                      disabled={loading}
+                      className={isSelected ? 'dp-btn-primary w-full text-xs py-2' : 'dp-btn-secondary w-full text-xs py-2'}
+                    >
+                      <span>Ingresar como {profile.title.split(' ')[0]}</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Selected Profile Detail Banner (Pale-grey field) */}
+            <div className="bg-[#f3f4f6] rounded-[12px] p-5 border border-[#dde0e6] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <span className="text-2xl mt-0.5">{activeDetailProfile.avatarIcon}</span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h4 className="font-display text-sm font-bold text-[#16191f]">
+                      {activeDetailProfile.title} — {activeDetailProfile.name}
+                    </h4>
+                    <span className="text-xs text-[#454c58] font-mono">({activeDetailProfile.email})</span>
+                  </div>
+                  <p className="text-xs text-[#454c58] mt-1 max-w-2xl leading-relaxed">
+                    {activeDetailProfile.description}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => handleSimulatedFastLogin(activeDetailProfile.role, activeDetailProfile.name)}
+                disabled={loading}
+                className="dp-btn-primary whitespace-nowrap self-stretch md:self-auto text-xs py-2.5 px-5"
+              >
+                {loading ? (
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                  <>
+                    <span>Iniciar Simulación</span>
+                    <span aria-hidden="true">→</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+          </div>
+        )}
+
+        {/* TAB 2: CREDENTIALS FORM */}
+        {activeTab === 'credentials' && (
+          <div className="max-w-md mx-auto w-full py-4 space-y-6">
+            <div className="text-center space-y-1">
+              <h2 className="font-display text-2xl font-bold text-[#16191f] tracking-tight">Acceso Corporativo</h2>
+              <p className="text-xs text-[#454c58]">Ingrese sus credenciales de seguridad para validar sesión</p>
+            </div>
+
+            <form onSubmit={handleCredentialSubmit} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold uppercase text-[#454c58]">Seleccionar Perfil</label>
+                <select
+                  value={selectedProfileId}
+                  onChange={(e) => setSelectedProfileId(e.target.value as UserRole)}
+                  className="dp-input w-full px-3.5 py-2.5 text-xs font-medium"
+                >
+                  {SIMULATED_PROFILES.map(p => (
+                    <option key={p.id} value={p.role}>
+                      {p.avatarIcon} {p.title} — {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold uppercase text-[#454c58]">Correo Electrónico</label>
+                <input
+                  type="email"
+                  value={SIMULATED_PROFILES.find(p => p.role === selectedProfileId)?.email || ''}
+                  readOnly
+                  className="dp-input w-full px-3.5 py-2.5 text-xs text-[#454c58] bg-[#f3f4f6]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold uppercase text-[#454c58]">Contraseña Demo</label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="dp-input w-full px-3.5 py-2.5 text-xs"
+                />
+                <span className="text-[11px] text-[#454c58] block">Contraseña precargada para entorno de demostración.</span>
+              </div>
+
+              {error && (
+                <div className="p-3 bg-red-50 text-red-700 rounded-[8px] text-xs font-medium border border-red-200">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="dp-btn-primary w-full text-xs py-3 mt-2"
+              >
+                {loading ? (
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                  <>
+                    <span>Ingresar al Sistema</span>
+                    <span aria-hidden="true">→</span>
+                  </>
+                )}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Ruled Strip & Footer Info */}
+        <div className="pt-6 border-t border-[#dde0e6] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#454c58]">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#074ce0]"></span>
+            <span>Sistema parametrizado bajo Res. Exenta N° 1820 y Decreto Supremo N° 209</span>
+          </div>
+          <div>FACTOR PROTEGE BI © 2026 · Seguridad Privada</div>
+        </div>
+
       </div>
+
     </div>
   );
 };

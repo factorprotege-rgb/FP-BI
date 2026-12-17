@@ -686,7 +686,7 @@ export default function DS209Questionnaire({ data, onChange }: Props) {
               <VulnerabilityField
                 label="Descripción de las Rutas de Escape Urbanas del Sector"
                 fieldId="rutasEscape"
-                value={data.rutasEscape || ''}
+                value={Array.isArray(data.rutasEscape) ? data.rutasEscape.join(', ') : (data.rutasEscape || '')}
                 placeholder="Facilidad para que antisociales huyan con rapidez (ej: proximidad directa a autopistas principales, retornos rápidos, calles de un sentido, etc.)."
                 data={data}
                 onChange={onChange}

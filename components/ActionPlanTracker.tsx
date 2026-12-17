@@ -108,7 +108,7 @@ export const generateSmartActionPlan = (data: RiskData, result: CalculationResul
   }
 
   // 4. OS-10 Guard Certification
-  if (data.guardiasOS10 === 'NO' || (data.guardias && Number(data.guardias) > 0 && data.guardiasOS10 === 'NO')) {
+  if (data.guardiasOS10 === 'NO' || (Number(data.guardias) > 0 && data.guardiasOS10 !== 'SI')) {
     const budget = 480000;
     items.push({
       id: 'act-os10-cert-' + Math.random().toString(36).substr(2, 5),

@@ -445,7 +445,7 @@ const PresentationMode: React.FC<Props> = ({ onClose, data, result }) => {
           <div className="mt-3 bg-slate-900/60 border border-slate-800 p-2 rounded-xl flex items-center gap-3">
             <HelpCircle className="w-4 h-4 text-rose-400 shrink-0" />
             <span className="text-[11px] text-slate-400 font-light">
-              La Matriz de Riesgo utiliza 12 indicadores ponderados de acuerdo a la matriz oficial 1820 de estimación de medidas de seguridad privada de Carabineros de Chile.
+              La Matriz de Factores de Riesgo utiliza los 12 factores ponderados de la Matriz Oficial aprobada por Resolución Exenta N° 1.820 de la Subsecretaría de Prevención del Delito (SPD), conforme a la Ley N° 21.659.
             </span>
           </div>
         </div>

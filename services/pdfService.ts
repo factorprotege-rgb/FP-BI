@@ -169,15 +169,16 @@ export const generatePDFBlob = async (
   
   // Sello corporativo en carátula
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
+  doc.setFontSize(14);
   doc.setTextColor(255, 255, 255);
-  doc.text("ESTUDIO TÉCNICO DE SEGURIDAD PRIVADA", margin, 52);
+  doc.text("ESTUDIO TÉCNICO DE SEGURIDAD PRIVADA", margin, 48);
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
-  doc.text(`CONSOLIDADO DE CUMPLIMIENTO LEY N° 21.659 Y DECRETO SUPREMO N° 209 | FACTOR PROTEGE BI`, margin, 72);
-  doc.text(`MÁXIMA CONFIDENCIALIDAD COPIA PRIVADA`, margin, 85);
+  doc.text(`MATRIZ DE FACTORES DE RIESGO RES. EX. N° 1.820 (SPD) | LEY N° 21.659`, margin, 68);
+  doc.text(`DIAGNÓSTICO TÉCNICO COMPLEMENTARIO D.S. N° 209 | FACTOR PROTEGE BI`, margin, 81);
+  doc.text(`DOCUMENTO TÉCNICO CONFIDENCIAL`, margin, 94);
   
-  currentY = 150;
+  currentY = 145;
 
   addSectionHeader("1. ANTECEDENTES GENERALES DE LA INSTALACIÓN");
   
@@ -207,35 +208,37 @@ export const generatePDFBlob = async (
   const colWidth = contentWidth / 2;
   const startY = currentY;
 
-  // Renderizar Columna Izquierda
+  // Renderizar Columna Izquierda con control de ancho
   let leftY = startY;
   idRowsLeft.forEach(([k, v]) => {
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8);
     doc.setTextColor(COLORS.text[0], COLORS.text[1], COLORS.text[2]);
     doc.text(k + ":", margin, leftY);
     
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
-    doc.text(String(v), margin + 105, leftY);
-    leftY += 19;
+    const cleanVal = truncateString(String(v), 26);
+    doc.text(cleanVal, margin + 92, leftY);
+    leftY += 18;
   });
 
-  // Renderizar Columna Derecha
+  // Renderizar Columna Derecha con control de ancho
   let rightY = startY;
   idRowsRight.forEach(([k, v]) => {
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8);
     doc.setTextColor(COLORS.text[0], COLORS.text[1], COLORS.text[2]);
-    doc.text(k + ":", margin + colWidth - 10, rightY);
+    doc.text(k + ":", margin + colWidth, rightY);
     
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
-    doc.text(String(v), margin + colWidth + 95, rightY);
-    rightY += 19;
+    const cleanVal = truncateString(String(v), 26);
+    doc.text(cleanVal, margin + colWidth + 92, rightY);
+    rightY += 18;
   });
 
-  currentY = Math.max(leftY, rightY) + 20;
+  currentY = Math.max(leftY, rightY) + 16;
 
   // Recuadro de Metas Operacionales Perimetrales
   checkPageBreak(80);
@@ -258,7 +261,7 @@ export const generatePDFBlob = async (
   currentY += 90;
 
   // 2. DASHBOARD DE RIESGOS NORMATIVOS RESOLUCIÓN 1820 (TABLERO VECTORIAL IMPECABLE)
-  addSectionHeader("2. EVALUACIÓN ESTADÍSTICA DEL RIESGO (RESOLUCIÓN EXENTA N° 1.820)");
+  addSectionHeader("2. MATRIZ DE FACTORES DE RIESGO (RESOLUCIÓN EXENTA N° 1.820 - SPD)");
   
   checkPageBreak(280);
   
@@ -427,8 +430,8 @@ export const generatePDFBlob = async (
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(COLORS.text[0], COLORS.text[1], COLORS.text[2]);
-  doc.text(`El resultado ponderado de la Matriz Resolución 1820 es de ${result.score.toFixed(2)} de un total de 10.00 puntos, lo`, margin, currentY);
-  doc.text(`que clasifica técnicamente a la instalación dentro del rango de Riesgo ${result.classification.toUpperCase()}.`, margin, currentY + 12);
+  doc.text(`El resultado ponderado de la Matriz de Factores de Riesgo (Res. Ex. N° 1.820 SPD) es de ${result.score.toFixed(2)} de 10.00 puntos,`, margin, currentY);
+  doc.text(`lo que clasifica técnicamente a la instalación dentro del rango de Riesgo ${result.classification.toUpperCase()} (Ley N° 21.659).`, margin, currentY + 12);
   currentY += 45;
 
   // 3. SECCIÓN DS 209 VULNERABILIDAD FÍSICA Y OPERATIVA (NATIVO Y DETALLADO)
@@ -490,7 +493,7 @@ export const generatePDFBlob = async (
     { name: 'FACTORES CLASIFICATORIOS ENTORNO', score: ds209Result.pEntorno },
     { name: 'SEGURIDAD FÍSICA Y BARRERAS', score: ds209Result.pVulFisica },
     { name: 'CCTV, ALARMAS Y TECNOLOGÍA', score: ds209Result.pVulTec },
-    { name: 'OS10, GUARDIAS Y SEG. HUMANA', score: ds209Result.pVulHumana },
+    { name: 'DOTACIÓN, GUARDIAS Y SEG. HUMANA', score: ds209Result.pVulHumana },
     { name: 'DIRECCIÓN Y PROTOCOLOS REACCIÓN', score: ds209Result.pProtocolo }
   ];
 
@@ -692,7 +695,7 @@ export const generatePDFBlob = async (
       doc.text("BRECHA:", margin + 12, currentY + 44);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
-      doc.text(truncateString(m.brecha, 100), margin + 65, currentY + 44);
+      doc.text(truncateString(m.brecha, 76), margin + 65, currentY + 44);
 
       // Medida Correctora
       doc.setFont('helvetica', 'bold');
@@ -700,7 +703,7 @@ export const generatePDFBlob = async (
       doc.text("MEDIDA CORR.:", margin + 12, currentY + 56);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
-      doc.text(truncateString(m.medida, 100), margin + 90, currentY + 56);
+      doc.text(truncateString(m.medida, 72), margin + 85, currentY + 56);
 
       // Metas sugeridas
       doc.setFont('helvetica', 'bold');
@@ -709,10 +712,10 @@ export const generatePDFBlob = async (
       
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
-      doc.text(`Responsable: ${m.responsableSugerido}`, margin + 200, currentY + 71);
-      doc.text(`Evidencia: ${truncateString(m.evidenciaCumplimiento, 50)}`, margin + 310, currentY + 71);
+      doc.text(`Resp: ${truncateString(m.responsableSugerido, 22)}`, margin + 180, currentY + 71);
+      doc.text(`Evidencia: ${truncateString(m.evidenciaCumplimiento, 26)}`, margin + 310, currentY + 71);
 
-      currentY += 100;
+      currentY += 96;
     }
   }
 
@@ -934,7 +937,7 @@ export const generatePDFBlob = async (
       doc.setDrawColor(230, 230, 230);
       doc.setLineWidth(0.5);
       doc.line(margin, margin - 15, pageWidth - margin, margin - 15);
-      doc.text("ESTUDIO TÉCNICO DE SEGURIDAD PRIVADA DE CONFORMIDAD RE 1820 & DS 209", margin, margin - 22);
+      doc.text("ESTUDIO TÉCNICO DE SEGURIDAD PRIVADA — RES. EX. N° 1.820 (SPD) & D.S. N° 209 — LEY 21.659", margin, margin - 22);
     }
 
     doc.setDrawColor(220, 220, 220);
